@@ -18,7 +18,7 @@
   },
   "homepage": "https://github.com/Lodge104/lambda.lodge104.net/tree/main/lodgemaster-keys#readme",
   "devDependencies": {
-    "@sparticuz/chromium": "~153.0.0",
+    "@sparticuz/chromium": "~158.0.1",
     "puppeteer-core": "~25.18.1"
   }
 }
