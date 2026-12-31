@@ -4,7 +4,7 @@ Pulls the full Lodge 104 membership roster from the LodgeMaster OData API
 and writes it into the lodge104-member_data DynamoDB table (MEMBER_DATA_TABLE_NAME).
 That table's stream is the first stage of the pipeline consumed by the
 separate lodge104-mailerlite-sync stack:
-https://github.com/Lodge104/sync.mailerlite.lambda.lodge104.net
+https://github.com/Lodge104/lambda.lodge104.net/tree/main/mailerlite-sync
 
 Triggered hourly by a dedicated EventBridge schedule rule (see
 template.yaml). The LodgeMaster portal session cookies this function

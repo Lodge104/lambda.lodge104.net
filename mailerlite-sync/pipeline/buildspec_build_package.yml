@@ -5,6 +5,7 @@ phases:
       nodejs: 22
       python: 3.12
     commands:
+      - cd mailerlite-sync
       - pip install --upgrade pip
       - pip install --upgrade awscli aws-sam-cli
   build:
@@ -15,6 +16,7 @@ phases:
                     --region ${PROD_REGION}
                     --output-template-file packaged-prod.yaml
 artifacts:
+  base-directory: mailerlite-sync
   files:
     - packaged-prod.yaml
     - assume-role.sh

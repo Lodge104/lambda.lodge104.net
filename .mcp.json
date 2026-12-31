@@ -1,5 +1,9 @@
 {
 	"mcpServers": {
+		"mailerlite": {
+			"url": "https://mcp.mailerlite.com/mcp",
+			"type": "http"
+		},
 		"lodge104-docs": {
 			"url": "https://docs.lodge104.net/_mcp",
 			"type": "http"

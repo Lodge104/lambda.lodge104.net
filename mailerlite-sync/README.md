@@ -61,14 +61,6 @@ The MailerLite group IDs (`ActiveMemberGroupId`, `InactiveMemberGroupId`,
 `ParentGroupId`) and the `AlarmTopicArn`/`ErrorAlarmThreshold`/etc.
 parameters are not secrets and remain plain CloudFormation parameters.
 
-## Local MCP servers
-
-The workspace AWS MCP server uses `mcp-proxy-for-aws-cli==1.7.0`, pinned to
-avoid resolving a moving package version at startup. The proxy uses the
-workspace user's AWS CLI credentials. Review and explicitly approve the
-package publisher, source, and requested AWS access before starting this
-server; pinning the version does not replace that trust review.
-
 ## Monitoring & alerts
 
 The stack defines a CloudWatch alarm, `SyncErrorAlarm`, that watches the

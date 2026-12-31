@@ -4,6 +4,7 @@ phases:
     runtime-versions:
       python: 3.12
     commands:
+      - cd lodgemaster-members
       - pip install --upgrade pip
       - pip install --upgrade awscli aws-sam-cli
   build:
@@ -14,6 +15,7 @@ phases:
                     --region ${PROD_REGION}
                     --output-template-file packaged-prod.yaml
 artifacts:
+  base-directory: lodgemaster-members
   files:
     - packaged-prod.yaml
     - assume-role.sh

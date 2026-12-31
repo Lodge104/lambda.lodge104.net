@@ -11,7 +11,7 @@ Description: >
   **WARNING** You will be billed for the AWS resources used if you create a
   stack from this template.
 
-# Deploy with:
+# Deploy from mailerlite-sync/ with:
 #   sam deploy -t codepipeline.yaml --stack-name lodge104-mailerlite-sync-pipeline \
 #     --capabilities CAPABILITY_NAMED_IAM --region us-east-1
 #
@@ -30,7 +30,7 @@ Metadata:
 Parameters:
   FullRepositoryId:
     Type: String
-    Default: "Lodge104/sync.mailerlite.lambda.lodge104.net"
+    Default: "Lodge104/lambda.lodge104.net"
     Description: "<github-org>/<repo-name>"
   GitBranch:
     Type: String
@@ -90,6 +90,19 @@ Resources:
         Type: S3
       RoleArn: !GetAtt CodePipelineExecutionRole.Arn
       RestartExecutionOnUpdate: true
+      # Path filters need a V2 pipeline. Only start when this project changes.
+      PipelineType: V2
+      Triggers:
+        - ProviderType: CodeStarSourceConnection
+          GitConfiguration:
+            SourceActionName: SourceCodeRepo
+            Push:
+              - Branches:
+                  Includes:
+                    - !Ref GitBranch
+                FilePaths:
+                  Includes:
+                    - "mailerlite-sync/**"
       Stages:
         - Name: Source
           Actions:
@@ -120,7 +133,7 @@ Resources:
                 RoleArn: !GetAtt PipelineStackCloudFormationExecutionRole.Arn
                 StackName: !Ref AWS::StackName
                 ChangeSetName: !Sub ${AWS::StackName}-ChangeSet
-                TemplatePath: SourceCodeAsZip::codepipeline.yaml
+                TemplatePath: SourceCodeAsZip::mailerlite-sync/codepipeline.yaml
                 Capabilities: CAPABILITY_NAMED_IAM
                 ParameterOverrides: !Sub |
                   {
@@ -579,7 +592,7 @@ Resources:
       ServiceRole: !GetAtt CodeBuildServiceRole.Arn
       Source:
         Type: CODEPIPELINE
-        BuildSpec: pipeline/buildspec_build_package.yml
+        BuildSpec: mailerlite-sync/pipeline/buildspec_build_package.yml
 
   CodeBuildProjectDeploy:
     Type: AWS::CodeBuild::Project

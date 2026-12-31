@@ -11,7 +11,7 @@ Description: >
   **WARNING** You will be billed for the AWS resources used if you create a
   stack from this template.
 
-# Deploy with:
+# Deploy from lodgemaster-keys/ with:
 #   sam deploy -t codepipeline.yaml --stack-name lodge104-lodgemaster-keys-pipeline \
 #     --capabilities CAPABILITY_NAMED_IAM --region us-east-1
 #
@@ -25,7 +25,7 @@ Parameters:
     # Must match the repo's *current* GitHub name. GitHub redirects git
     # traffic for renamed repos, but CodeStar connection push events carry
     # the new name, so a stale value here silently stops webhook triggers.
-    Default: "Lodge104/keys.lodgemaster.lambda.lodge104.net"
+    Default: "Lodge104/lambda.lodge104.net"
     Description: "<github-org>/<repo-name>"
   GitBranch:
     Type: String
@@ -89,6 +89,19 @@ Resources:
         Type: S3
       RoleArn: !GetAtt CodePipelineExecutionRole.Arn
       RestartExecutionOnUpdate: true
+      # Path filters need a V2 pipeline. Only start when this project changes.
+      PipelineType: V2
+      Triggers:
+        - ProviderType: CodeStarSourceConnection
+          GitConfiguration:
+            SourceActionName: SourceCodeRepo
+            Push:
+              - Branches:
+                  Includes:
+                    - !Ref GitBranch
+                FilePaths:
+                  Includes:
+                    - "lodgemaster-keys/**"
       Stages:
         - Name: Source
           Actions:
@@ -119,7 +132,7 @@ Resources:
                 RoleArn: !GetAtt PipelineStackCloudFormationExecutionRole.Arn
                 StackName: !Ref AWS::StackName
                 ChangeSetName: !Sub ${AWS::StackName}-ChangeSet
-                TemplatePath: SourceCodeAsZip::codepipeline.yaml
+                TemplatePath: SourceCodeAsZip::lodgemaster-keys/codepipeline.yaml
                 Capabilities: CAPABILITY_NAMED_IAM
                 ParameterOverrides: !Sub |
                   {
@@ -460,7 +473,7 @@ Resources:
       ServiceRole: !GetAtt CodeBuildServiceRole.Arn
       Source:
         Type: CODEPIPELINE
-        BuildSpec: pipeline/buildspec_build_package.yml
+        BuildSpec: lodgemaster-keys/pipeline/buildspec_build_package.yml
 
   CodeBuildProjectDeploy:
     Type: AWS::CodeBuild::Project

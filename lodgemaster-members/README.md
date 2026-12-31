@@ -7,13 +7,13 @@ stack to the `prod` region on every push to `main`.
 
 This is the **first stage** of the Lodge 104 membership data pipeline: the
 table it writes to (and that table's DynamoDB stream) is the sole input to
-the downstream [`sync.mailerlite.lambda.lodge104.net`](https://github.com/Lodge104/sync.mailerlite.lambda.lodge104.net)
+the downstream [`mailerlite-sync`](../mailerlite-sync/)
 stack, which keeps MailerLite subscribers in sync with membership changes.
 
 ## Architecture
 
 ```
-lodge104-lodgemaster-scrapper (separate repo/stack)
+lodge104-lodgemaster-scrapper (separate stack)
         │ refreshes session cookies, hourly
         ▼
 lodge104-keys (DynamoDB table, owned by the scrapper's stack)

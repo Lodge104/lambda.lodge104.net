@@ -5,6 +5,7 @@ phases:
       nodejs: 22
       python: 3.12
     commands:
+      - cd lodgemaster-keys
       - pip install --upgrade pip
       - pip install --upgrade awscli aws-sam-cli
       # Production-only install: devDependencies (chromium/puppeteer-core,
@@ -20,6 +21,7 @@ phases:
                     --region ${PROD_REGION}
                     --output-template-file packaged-prod.yaml
 artifacts:
+  base-directory: lodgemaster-keys
   files:
     - packaged-prod.yaml
     - assume-role.sh

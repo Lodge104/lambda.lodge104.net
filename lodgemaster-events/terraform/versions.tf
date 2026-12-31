@@ -33,7 +33,7 @@ provider "aws" {
     tags = {
       Project   = "lodge104-eventdata"
       ManagedBy = "terraform"
-      Repo      = "Lodge104/events.lodgemaster.lambda.lodge104.net"
+      Repo      = "Lodge104/lambda.lodge104.net"
     }
   }
 }

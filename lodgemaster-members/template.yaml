@@ -6,7 +6,7 @@ Description: >
   hourly schedule and writes it into the lodge104-member_data DynamoDB
   table. That table (and its stream) is the first stage of the pipeline
   consumed by the separate lodge104-mailerlite-sync stack
-  (https://github.com/Lodge104/sync.mailerlite.lambda.lodge104.net).
+  (https://github.com/Lodge104/lambda.lodge104.net/tree/main/mailerlite-sync).
 
 Metadata:
   AWSToolsMetrics:

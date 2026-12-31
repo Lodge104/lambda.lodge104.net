@@ -9,10 +9,34 @@ updates:
     schedule:
       interval: "weekly"
   - package-ecosystem: "npm"
-    directory: "/"
+    directory: "/lodgemaster-keys"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/lodgemaster-keys/src"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/lodgemaster-keys/layer"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/mailerlite-sync"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/mailerlite-sync/src"
     schedule:
       interval: "weekly"
   - package-ecosystem: "pip"
-    directory: "/"
+    directory: "/lodgemaster-members/src"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "pip"
+    directory: "/lodgemaster-events/src"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "terraform"
+    directory: "/lodgemaster-events/terraform"
     schedule:
       interval: "weekly"

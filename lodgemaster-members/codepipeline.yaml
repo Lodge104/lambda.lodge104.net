@@ -11,7 +11,7 @@ Description: >
   **WARNING** You will be billed for the AWS resources used if you create a
   stack from this template.
 
-# Deploy with:
+# Deploy from lodgemaster-members/ with:
 #   sam deploy -t codepipeline.yaml --stack-name lodge104-memberdata-pipeline \
 #     --capabilities CAPABILITY_NAMED_IAM --region us-east-1
 #
@@ -31,7 +31,7 @@ Metadata:
 Parameters:
   FullRepositoryId:
     Type: String
-    Default: "Lodge104/members.lodgemaster.lambda.lodge104.net"
+    Default: "Lodge104/lambda.lodge104.net"
     Description: "<github-org>/<repo-name>"
   GitBranch:
     Type: String
@@ -92,6 +92,19 @@ Resources:
         Type: S3
       RoleArn: !GetAtt CodePipelineExecutionRole.Arn
       RestartExecutionOnUpdate: true
+      # Path filters need a V2 pipeline. Only start when this project changes.
+      PipelineType: V2
+      Triggers:
+        - ProviderType: CodeStarSourceConnection
+          GitConfiguration:
+            SourceActionName: SourceCodeRepo
+            Push:
+              - Branches:
+                  Includes:
+                    - !Ref GitBranch
+                FilePaths:
+                  Includes:
+                    - "lodgemaster-members/**"
       Stages:
         - Name: Source
           Actions:
@@ -122,7 +135,7 @@ Resources:
                 RoleArn: !GetAtt PipelineStackCloudFormationExecutionRole.Arn
                 StackName: !Ref AWS::StackName
                 ChangeSetName: !Sub ${AWS::StackName}-ChangeSet
-                TemplatePath: SourceCodeAsZip::codepipeline.yaml
+                TemplatePath: SourceCodeAsZip::lodgemaster-members/codepipeline.yaml
                 Capabilities: CAPABILITY_NAMED_IAM
                 ParameterOverrides: !Sub |
                   {
@@ -578,7 +591,7 @@ Resources:
       ServiceRole: !GetAtt CodeBuildServiceRole.Arn
       Source:
         Type: CODEPIPELINE
-        BuildSpec: pipeline/buildspec_build_package.yml
+        BuildSpec: lodgemaster-members/pipeline/buildspec_build_package.yml
 
   CodeBuildProjectDeploy:
     Type: AWS::CodeBuild::Project

@@ -6,7 +6,7 @@ schedule. Infrastructure is managed with Terraform (`terraform/`).
 ## How it works
 
 ```
-lodge104-lodgemaster-scrapper (separate repo/stack)
+lodge104-lodgemaster-scrapper (separate stack)
         │ refreshes session cookies
         ▼
 lodge104-keys (DynamoDB, owned by the scrapper)
