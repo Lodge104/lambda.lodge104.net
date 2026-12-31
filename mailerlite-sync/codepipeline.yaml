@@ -517,6 +517,13 @@ Resources:
                   - codestar-connections:UntagResource
                   - codestar-connections:UpdateConnectionInstallation
                 Resource: !If [CreateConnection, !Ref CodeStarConnection, !Ref CodeStarConnectionArn]
+              # Required to set the source connection on the pipeline's V2 trigger.
+              - Effect: Allow
+                Action: codestar-connections:PassConnection
+                Resource: !If [CreateConnection, !Ref CodeStarConnection, !Ref CodeStarConnectionArn]
+                Condition:
+                  StringEquals:
+                    codestar-connections:PassedToService: codepipeline.amazonaws.com
 
   #   ____          _      ____        _ _     _
   #  / ___|___   __| | ___| __ ) _   _(_| | __| |
