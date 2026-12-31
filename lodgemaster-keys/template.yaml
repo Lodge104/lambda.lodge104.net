@@ -1,0 +1,263 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  lodge104-lodgemaster-keys
+  Scrapes LodgeMaster session cookies via Puppeteer and stores them in DynamoDB.
+
+# ---------------------------------------------------------------------------
+# Parameters
+# ---------------------------------------------------------------------------
+Parameters:
+  LodgeMasterUsernameParameterName:
+    Type: String
+    Description: >
+      Name of the SSM SecureString parameter holding the OA Scouting portal
+      username. The credential itself never passes through CloudFormation or
+      a Lambda environment variable in plaintext; ScrapperFunction reads it
+      directly from Parameter Store at startup using its own execution role.
+    Default: /lodge104/lodgemaster-keys/username
+
+  LodgeMasterPasswordParameterName:
+    Type: String
+    Description: >
+      Name of the SSM SecureString parameter holding the OA Scouting portal
+      password. Same handling as LodgeMasterUsernameParameterName.
+    Default: /lodge104/lodgemaster-keys/password
+
+  CookieNames:
+    Type: String
+    Description: >
+      Optional comma-separated allow-list of cookie names to persist.
+      Leave blank to capture every cookie from the LodgeMaster / portal hosts.
+    Default: ""
+
+  TableName:
+    Type: String
+    Description: DynamoDB table that receives the scraped cookies
+    Default: lodge104-keys
+
+  ScheduleState:
+    Type: String
+    AllowedValues: [ENABLED, DISABLED]
+    Default: ENABLED
+    Description: >
+      Whether the EventBridge schedule that triggers this function is enabled.
+      Verified working in production; defaults to ENABLED.
+
+  AlarmTopicArn:
+    Type: String
+    Description: >
+      ARN of the SNS topic that receives operational alerts for this
+      function. Defaults to the existing "lodge104-lambda" topic, which is
+      shared with other Lodge 104 Lambda functions and already has email,
+      SMS, and Slack subscribers. Because it is shared, it is referenced
+      here by ARN rather than owned/created by this stack.
+    Default: "arn:aws:sns:us-east-1:423971488961:lodge104-lambda"
+
+  ErrorAlarmThreshold:
+    Type: Number
+    Description: >
+      Number of Lambda invocation errors within the evaluation window
+      (ErrorAlarmPeriodSeconds) that triggers the error alarm.
+    Default: 4
+
+  ErrorAlarmPeriodSeconds:
+    Type: Number
+    Description: Evaluation window, in seconds, used to sum invocation errors for the alarm.
+    Default: 3600
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [x86_64]
+    MemorySize: 10240
+    Timeout: 300
+    EphemeralStorage:
+      Size: 10240
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref TableName
+        USERNAME_PARAM_NAME: !Ref LodgeMasterUsernameParameterName
+        PASSWORD_PARAM_NAME: !Ref LodgeMasterPasswordParameterName
+        COOKIE_NAMES: !Ref CookieNames
+        # Required so Chromium can write its tmp files inside the Lambda sandbox
+        HOME: /tmp
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # IAM execution role
+  # ---------------------------------------------------------------------------
+  ScrapperRole:
+    Type: AWS::IAM::Role
+    Properties:
+      # Keep the physical name so CloudFormation import matches the existing role.
+      RoleName: lodge104-lodgemaster-scrapper-role-1ox3tupm
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Basic CloudWatch Logs access
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: DynamoDBCookieAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Least-privilege: only the operations actually used by index.js.
+              # BatchWriteItem covers both the cookie Puts and the Deletes of
+              # stale cookies; Scan lists stored cookie names (projection on
+              # the "name" key only) so stale ones can be removed.
+              - Sid: BatchWrite
+                Effect: Allow
+                Action: dynamodb:BatchWriteItem
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TableName}"
+              - Sid: ListStoredCookies
+                Effect: Allow
+                Action: dynamodb:Scan
+                Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${TableName}"
+        - PolicyName: LodgeMasterCredentialAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # Scoped to just the two SecureString parameters the function reads.
+              - Sid: ReadLodgeMasterCredentials
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${LodgeMasterUsernameParameterName}"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${LodgeMasterPasswordParameterName}"
+              # SecureString parameters are encrypted with the AWS-managed SSM
+              # key; scope decryption to only-via-SSM rather than a wildcard key.
+              - Sid: DecryptViaSSM
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"
+
+  # ---------------------------------------------------------------------------
+  # Puppeteer + Chromium layer, built from layer/package.json by `sam build`
+  # (BuildMethod: nodejs22.x runs `npm install` and lays the result out as
+  # nodejs/node_modules automatically). Replaces the old, manually-published
+  # arn:...:layer:puppeteer:3 external layer, which is no longer referenced
+  # and can be deleted once this stack has deployed successfully.
+  # ---------------------------------------------------------------------------
+  PuppeteerLayer:
+    Type: AWS::Serverless::LayerVersion
+    Metadata:
+      BuildMethod: nodejs22.x
+    Properties:
+      LayerName: lodge104-lodgemaster-puppeteer
+      Description: Puppeteer-core + headless Chromium for the LodgeMaster scrapper
+      ContentUri: layer/
+      CompatibleRuntimes:
+        - nodejs22.x
+      CompatibleArchitectures:
+        - x86_64
+      RetentionPolicy: Delete
+
+  # ---------------------------------------------------------------------------
+  # Lambda function
+  # ---------------------------------------------------------------------------
+  ScrapperFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      # Keep the physical name so CloudFormation import matches the existing function.
+      FunctionName: lodge104-lodgemaster-scrapper
+      Handler: index.handler
+      CodeUri: src/
+      Role: !GetAtt ScrapperRole.Arn
+      Layers:
+        - !Ref PuppeteerLayer
+
+  # ---------------------------------------------------------------------------
+  # EventBridge schedule  (currently DISABLED in production)
+  # ---------------------------------------------------------------------------
+  FifteenMinuteRule:
+    Type: AWS::Events::Rule
+    Properties:
+      # Keep the physical name so CloudFormation import matches the existing rule.
+      Name: Fifteen-Minutes
+      Description: Triggers the LodgeMaster cookie scrapper every 15 minutes
+      ScheduleExpression: rate(15 minutes)
+      State: !Ref ScheduleState
+      Targets:
+        - Id: ScrapperFunctionTarget
+          Arn: !GetAtt ScrapperFunction.Arn
+
+  # Explicit resource-based permission so EventBridge can invoke the function.
+  ScrapperInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt ScrapperFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt FifteenMinuteRule.Arn
+
+  # ---------------------------------------------------------------------------
+  # CloudWatch alarm + SNS notification
+  # Keep the physical AlarmName so CloudFormation import matches the existing
+  # alarm (originally created outside any stack). Notifications publish to the
+  # shared "lodge104-lambda" SNS topic (see AlarmTopicArn parameter); that
+  # topic is intentionally NOT defined/owned here since other Lodge 104
+  # Lambda functions' alarms also publish to it.
+  # ---------------------------------------------------------------------------
+  ScrapperErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AlarmName: "LodgeMaster API Key Refresh Lambda Function"
+      AlarmDescription: >
+        This alarm detects high error counts. The Errors metric includes the
+        exceptions thrown by the code as well as exceptions thrown by the
+        Lambda runtime. You can check the logs related to the function to
+        diagnose the issue.
+
+        This function is used every 15 minutes to refresh the keys to
+        LodgeMaster. If this alarm has sounded, it has failed consistently
+        for the last hour. This function is required to pull or push data to
+        LodgeMaster.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ScrapperFunction
+      Statistic: Sum
+      Period: !Ref ErrorAlarmPeriodSeconds
+      EvaluationPeriods: 1
+      DatapointsToAlarm: 1
+      Threshold: !Ref ErrorAlarmThreshold
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      ActionsEnabled: true
+      AlarmActions:
+        - !Ref AlarmTopicArn
+      OKActions:
+        - !Ref AlarmTopicArn
+
+Outputs:
+  ScrapperFunctionArn:
+    Description: ARN of the LodgeMaster scrapper Lambda function
+    Value: !GetAtt ScrapperFunction.Arn
+
+  ScrapperRoleArn:
+    Description: ARN of the Lambda execution role
+    Value: !GetAtt ScrapperRole.Arn
+
+  FifteenMinuteRuleArn:
+    Description: ARN of the EventBridge schedule rule
+    Value: !GetAtt FifteenMinuteRule.Arn
+
+  ScrapperErrorAlarmArn:
+    Description: ARN of the CloudWatch alarm monitoring ScrapperFunction invocation errors
+    Value: !GetAtt ScrapperErrorAlarm.Arn
+
+  AlarmTopicArn:
+    Description: ARN of the SNS topic that receives alarm notifications
+    Value: !Ref AlarmTopicArn
