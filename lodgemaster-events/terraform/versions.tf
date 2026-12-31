@@ -14,12 +14,12 @@ terraform {
   }
 
   # Shared Lodge 104 state bucket (versioned, SSE-S3, public access blocked).
-  # Keys follow the <repo-domain>/terraform.tfstate convention used by the
+  # Keys follow the <repo-domain>/<folder>/terraform.tfstate convention used by
   # other Lodge 104 Terraform repos. Locking uses an S3 lock file, so no
   # DynamoDB lock table is needed.
   backend "s3" {
     bucket       = "lodge104-terraform-state"
-    key          = "events.lodgemaster.lambda.lodge104.net/terraform.tfstate"
+    key          = "lambda.lodge104.net/lodgemaster-events/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true

@@ -54,7 +54,7 @@ never created or managed here.
 ## Deploying
 
 State is stored in the shared `lodge104-terraform-state` S3 bucket under
-`events.lodgemaster.lambda.lodge104.net/terraform.tfstate`, with S3-native
+`lambda.lodge104.net/lodgemaster-events/terraform.tfstate`, with S3-native
 locking (Terraform >= 1.10). The backend is fully configured in
 `terraform/versions.tf`:
 
