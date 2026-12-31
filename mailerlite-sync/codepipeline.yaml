@@ -455,6 +455,8 @@ Resources:
                   - codepipeline:GetPipeline
                   - codepipeline:GetPipelineState
                   - codepipeline:UpdatePipeline
+                  - codepipeline:StartPipelineExecution
+                  - codepipeline:ListTagsForResource
                   - codepipeline:TagResource
                   - codepipeline:UntagResource
                 Resource: !Sub "arn:${AWS::Partition}:codepipeline:${AWS::Region}:${AWS::AccountId}:${AWS::StackName}-*"
